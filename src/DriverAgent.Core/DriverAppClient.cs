@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json.Nodes;
 
 namespace DriverAgent;
@@ -12,26 +13,54 @@ public sealed class DriverSession
     public string? Token { get; set; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+
+    public bool IsSignedIn => !string.IsNullOrWhiteSpace(Token);
+
+    public void SignOut() => Token = null;
 }
 
 public sealed class DriverApiClient(HttpClient http, DriverSession session)
 {
     public DriverSession Session => session;
 
-    /// <summary>GET /Driver. Call this from your app at start-up, NOT as an AI tool
+    /// <summary>GET /Driver. Call this from your app, NOT as an AI tool
     /// (it takes a password and returns the session token).</summary>
-    public async Task<string?> LoginAsync(long number, string password, string deviceId, double appVersion, CancellationToken ct = default)
+    /// <exception cref="DriverAuthenticationException">The credentials were rejected.</exception>
+    /// <exception cref="DriverConnectionException">The service could not be reached.</exception>
+    public async Task<string> LoginAsync(long number, string password, string deviceId, double appVersion, CancellationToken ct = default)
     {
-        var node = await GetAsync("Driver", new()
+        JsonNode? node;
+        try
         {
-            ["number"] = number, ["password"] = password,
-            ["deviceID"] = deviceId, ["appVersion"] = appVersion,
-        }, ct);
-        session.Token = node?["token"]?.GetValue<string>();
-        return session.Token;
+            node = await SendAsync("Driver", new()
+            {
+                ["number"] = number, ["password"] = password,
+                ["deviceID"] = deviceId, ["appVersion"] = appVersion,
+            }, ct);
+        }
+        catch (DriverAuthenticationException ex)
+        {
+            throw new DriverAuthenticationException("Invalid driver number or password.", ex, ex.StatusCode);
+        }
+
+        if (node is not JsonObject obj || obj["token"] is not JsonValue value
+            || !value.TryGetValue<string>(out var token) || string.IsNullOrWhiteSpace(token))
+            throw new DriverAuthenticationException("Invalid driver number or password.");
+
+        session.Token = token;
+        return token;
     }
 
+    /// <exception cref="DriverAuthenticationException">Not signed in, or the session token was rejected.</exception>
+    /// <exception cref="DriverConnectionException">The service could not be reached.</exception>
     public async Task<JsonNode?> GetAsync(string path, Dictionary<string, object?>? query = null, CancellationToken ct = default)
+    {
+        if (!session.IsSignedIn)
+            throw new DriverAuthenticationException("Not signed in.");
+        return await SendAsync(path, query, ct);
+    }
+
+    private async Task<JsonNode?> SendAsync(string path, Dictionary<string, object?>? query, CancellationToken ct)
     {
         var parts = new List<string>();
         void Add(string key, object? value)
@@ -47,11 +76,42 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
         Add("Longitude", session.Longitude);
         if (query is not null) foreach (var (k, v) in query) Add(k, v);
 
-        using var resp = await http.GetAsync($"{path}?{string.Join('&', parts)}", ct);
-        var body = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new HttpRequestException($"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase}");
-        return string.IsNullOrWhiteSpace(body) ? null : JsonNode.Parse(body);
+        HttpStatusCode status;
+        bool success;
+        string? reason;
+        string body;
+        try
+        {
+            using var resp = await http.GetAsync($"{path}?{string.Join('&', parts)}", ct);
+            status = resp.StatusCode;
+            success = resp.IsSuccessStatusCode;
+            reason = resp.ReasonPhrase;
+            body = await resp.Content.ReadAsStringAsync(ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new DriverConnectionException("Cannot reach the driver service.", ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new DriverConnectionException("The driver service did not respond in time.", ex);
+        }
+
+        if (success)
+            return string.IsNullOrWhiteSpace(body) ? null : JsonNode.Parse(body);
+
+        // The API reports errors as HTTP 500 with the fault text as the first line of the body.
+        var fault = body.Split('\n', 2)[0].Trim();
+        if (fault.Length > 200) fault = fault[..200];
+
+        // An unknown or expired token comes back as a 500 "Unknown driver" fault rather than a 401.
+        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            || fault.Contains("Unknown driver", StringComparison.OrdinalIgnoreCase))
+            throw new DriverAuthenticationException($"The driver session was rejected (HTTP {(int)status}). Sign in again.", statusCode: status);
+
+        throw new DriverApiException(
+            fault.Length == 0 ? $"HTTP {(int)status} {reason}" : $"HTTP {(int)status} {reason}: {fault}",
+            statusCode: status);
     }
 }
 

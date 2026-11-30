@@ -21,7 +21,8 @@ This project began as a Python app: LangChain and FastAPI on the backend, React 
 ```
 src/
   DriverAgent.Core/     Shared library used by the console app (and the planned MAUI app)
-    DriverAppClient.cs      HTTP client for the driver API, session state, tool output shaping
+    DriverAppClient.cs      HTTP client for the driver API, session state, login, tool output shaping
+    DriverApiExceptions.cs  Authentication, connection and API error types
     DriverTools.cs          Read-only tools exposed to the model
     DriverChatClientFactory.cs  Ollama chat client with function invocation and caching
     DriverChatSession.cs    System prompt, chat options, turn-trimmed history, streaming
@@ -30,6 +31,7 @@ src/
 Tests/
   DriverTests.cs        Speed and accuracy benchmark across Ollama models
   DriverChatSessionTests.cs  Unit tests for history trimming and failed turns
+  DriverApiClientTests.cs    Unit tests for login, error mapping and expired sessions
 ```
 
 ### Design notes for small models
@@ -39,6 +41,7 @@ Tests/
 - Tool descriptions are short and imperative.
 - API responses are projected, null-stripped and capped (`ToolOutput.Shape`) to protect the small context window.
 - Chat history is trimmed by whole turns, so a tool call is never separated from its result. A turn that is cancelled or fails is dropped from the history.
+- Errors are typed so a host can react: `DriverAuthenticationException` (rejected credentials, signed out, or an expired token), `DriverConnectionException` (service unreachable or timed out) and `DriverApiException` (other API errors). The driver API reports an unknown or expired token as HTTP 500 with an `Unknown driver` fault, not 401, and both forms are treated as authentication failures. `DriverChatSession.StreamAsync` throws `DriverAuthenticationException` when a tool is rejected, because `FunctionInvokingChatClient` would otherwise hide the failure from the caller.
 
 ## Prerequisites
 

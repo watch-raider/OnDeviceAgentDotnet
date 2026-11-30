@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
+using OllamaSharp;
 
 namespace DriverAgent;
 
@@ -16,6 +17,7 @@ public sealed class DriverChatSession
     private readonly ChatOptions _options;
     private readonly int _maxTurns;
     private readonly List<ChatMessage> _history = [new(ChatRole.System, SystemPrompt)];
+    private DriverAuthenticationException? _authFailure;
 
     public DriverChatSession(IChatClient client, IList<AITool> tools, int maxTurns = 6)
     {
@@ -39,11 +41,23 @@ public sealed class DriverChatSession
     public static DriverChatSession Create(
         DriverAgentOptions options,
         IList<AITool> tools,
+        Action<ChatClientBuilder>? configureClient = null) =>
+        Create(new OllamaApiClient(new Uri(options.OllamaUrl), options.Model), options.MaxTurns, tools, configureClient);
+
+    /// <summary>Creates a session around any model client, adding the standard pipeline.</summary>
+    public static DriverChatSession Create(
+        IChatClient model,
+        int maxTurns,
+        IList<AITool> tools,
         Action<ChatClientBuilder>? configureClient = null)
     {
         DriverChatSession? session = null;
-        var client = DriverChatClientFactory.Create(options, invocation => session?.ToolInvoked?.Invoke(invocation), configureClient);
-        session = new DriverChatSession(client, tools, options.MaxTurns);
+        var client = DriverChatClientFactory.Create(
+            model,
+            invocation => session?.ToolInvoked?.Invoke(invocation),
+            failure => session!._authFailure = failure,
+            configureClient);
+        session = new DriverChatSession(client, tools, maxTurns);
         return session;
     }
 
@@ -52,6 +66,10 @@ public sealed class DriverChatSession
     /// abandoned before it completes, this turn is dropped from the history so no tool call is left
     /// without its result.
     /// </summary>
+    /// <exception cref="DriverAuthenticationException">
+    /// A tool was rejected because the driver is signed out or the session expired. Thrown after the
+    /// stream ends, so the host can return to the login page.
+    /// </exception>
     public async IAsyncEnumerable<ChatResponseUpdate> StreamAsync(
         string userText,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -59,6 +77,7 @@ public sealed class DriverChatSession
         _history.Add(new ChatMessage(ChatRole.User, userText));
         TrimHistory(_history, _maxTurns);
         var turnStart = _history.Count - 1;
+        _authFailure = null;
 
         var updates = new List<ChatResponseUpdate>();
         var completed = false;
@@ -69,6 +88,9 @@ public sealed class DriverChatSession
                 updates.Add(update);
                 yield return update;
             }
+
+            if (_authFailure is { } failure)
+                throw failure;
 
             // Adds the assistant tool-call messages, the tool results and the final answer.
             _history.AddMessages(updates);

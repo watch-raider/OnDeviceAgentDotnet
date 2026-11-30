@@ -48,9 +48,17 @@ while (true)
     if (userPrompt == null || userPrompt.Trim().ToLower() == "exit") break;
 
     Console.WriteLine("AI Response:");
-    await foreach (var update in chat.StreamAsync(userPrompt))
+    try
     {
-        Console.Write(update.Text);
+        await foreach (var update in chat.StreamAsync(userPrompt))
+        {
+            Console.Write(update.Text);
+        }
+    }
+    catch (DriverAuthenticationException ex)
+    {
+        Console.WriteLine($"{ex.Message} Update DRIVER_TOKEN and restart.");
+        break;
     }
     Console.WriteLine();
 }
