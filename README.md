@@ -28,6 +28,7 @@ src/
     DriverChatSession.cs    System prompt, chat options, turn-trimmed history, streaming
     DriverAgentOptions.cs   API base URL, Ollama URL, model and history size
   LocalAI/              Console chat loop (user secrets, optional OpenTelemetry)
+  DriverAgent.Maui/     .NET MAUI desktop app (Mac Catalyst; Windows head untested). Template only so far.
 Tests/
   DriverTests.cs        Speed and accuracy benchmark across Ollama models
   DriverChatSessionTests.cs  Unit tests for history trimming and failed turns
@@ -51,6 +52,17 @@ Tests/
 
 ```bash
 ollama pull gemma4:e2b-it-q4_K_M
+```
+
+### MAUI app (Mac Catalyst)
+
+- [global.json](global.json) pins .NET SDK **10.0.201**, whose Mac Catalyst 26.4 workload works with Xcode 26.x. Newer SDKs use the 27.x packs, which need Xcode 27 (not available on Intel Macs). Install that SDK and the workload with `dotnet workload install maui-maccatalyst` while it is active.
+- The Mac Catalyst 26.4 packs check for exactly Xcode 26.4, so [DriverAgent.Maui.csproj](src/DriverAgent.Maui/DriverAgent.Maui.csproj) sets `ValidateXcodeVersion` to `false` to allow a newer 26.x. Remove that once you move to a matching Xcode.
+- Plain HTTP: `Info.plist` allows local networking (Ollama). Debug builds also allow arbitrary HTTP loads through `Info.Debug.plist`, because the driver API is plain HTTP and its host is a secret. Release builds don't include that exception.
+
+```bash
+dotnet build src/DriverAgent.Maui
+open "src/DriverAgent.Maui/bin/Debug/net10.0-maccatalyst/maccatalyst-x64/Driver Assistant.app"
 ```
 
 ## Running the app

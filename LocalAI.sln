@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LocalAI", "src\LocalAI\Loca
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DriverAgent.Core", "src\DriverAgent.Core\DriverAgent.Core.csproj", "{F8890DA0-4FC1-40FD-8F65-7EFE3CFB5C25}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DriverAgent.Maui", "src\DriverAgent.Maui\DriverAgent.Maui.csproj", "{57B2810B-9FFD-4006-8492-87C6E804D9D4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -59,6 +61,18 @@ Global
 		{F8890DA0-4FC1-40FD-8F65-7EFE3CFB5C25}.Release|x64.Build.0 = Release|Any CPU
 		{F8890DA0-4FC1-40FD-8F65-7EFE3CFB5C25}.Release|x86.ActiveCfg = Release|Any CPU
 		{F8890DA0-4FC1-40FD-8F65-7EFE3CFB5C25}.Release|x86.Build.0 = Release|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Debug|x64.Build.0 = Debug|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Debug|x86.Build.0 = Debug|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Release|x64.ActiveCfg = Release|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Release|x64.Build.0 = Release|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Release|x86.ActiveCfg = Release|Any CPU
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -67,6 +81,7 @@ Global
 		{8D7EDBB2-01FE-4B6B-B19A-6A8E43903E8B} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{F1CB1E85-B59B-4F0A-9051-B7D62D5E22A5} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{F8890DA0-4FC1-40FD-8F65-7EFE3CFB5C25} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{57B2810B-9FFD-4006-8492-87C6E804D9D4} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {712846CB-2C76-4C89-8C04-B9BC53097813}
