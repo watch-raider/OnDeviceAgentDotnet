@@ -19,12 +19,17 @@ This project began as a Python app: LangChain and FastAPI on the backend, React 
 ## Project layout
 
 ```
-Program.cs              Console chat loop wired to Ollama with tool calling
-Model/
-  DriverAppClient.cs    HTTP client for the driver API, session state, tool output shaping
-  DriverTools.cs        Read-only tools exposed to the model
+src/
+  DriverAgent.Core/     Shared library used by the console app (and the planned MAUI app)
+    DriverAppClient.cs      HTTP client for the driver API, session state, tool output shaping
+    DriverTools.cs          Read-only tools exposed to the model
+    DriverChatClientFactory.cs  Ollama chat client with function invocation and caching
+    DriverChatSession.cs    System prompt, chat options, turn-trimmed history, streaming
+    DriverAgentOptions.cs   API base URL, Ollama URL, model and history size
+  LocalAI/              Console chat loop (user secrets, optional OpenTelemetry)
 Tests/
   DriverTests.cs        Speed and accuracy benchmark across Ollama models
+  DriverChatSessionTests.cs  Unit tests for history trimming and failed turns
 ```
 
 ### Design notes for small models
@@ -33,7 +38,7 @@ Tests/
 - Login is deliberately not a tool, because it handles a password.
 - Tool descriptions are short and imperative.
 - API responses are projected, null-stripped and capped (`ToolOutput.Shape`) to protect the small context window.
-- Chat history is trimmed by whole turns, so a tool call is never separated from its result.
+- Chat history is trimmed by whole turns, so a tool call is never separated from its result. A turn that is cancelled or fails is dropped from the history.
 
 ## Prerequisites
 
@@ -50,17 +55,19 @@ ollama pull gemma4:e2b-it-q4_K_M
 Store your settings with [.NET user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) (kept outside the project folder, so they can't be committed):
 
 ```bash
-dotnet user-secrets set API_BASE "https://your-driver-api.example.com/"
-dotnet user-secrets set DRIVER_TOKEN "your-session-token"
-dotnet run
+dotnet user-secrets set API_BASE "https://your-driver-api.example.com/" --project src/LocalAI
+dotnet user-secrets set DRIVER_TOKEN "your-session-token" --project src/LocalAI
+dotnet run --project src/LocalAI
 ```
 
-Type a prompt and press Enter; type `exit` to quit. The model is set in [Program.cs](Program.cs).
+Type a prompt and press Enter; type `exit` to quit.
 
-| Setting        | Purpose              |
-| -------------- | -------------------- |
-| `API_BASE`     | Driver API base URL  |
-| `DRIVER_TOKEN` | Driver session token |
+| Setting        | Purpose                                   | Default                  |
+| -------------- | ----------------------------------------- | ------------------------ |
+| `API_BASE`     | Driver API base URL                       | required                 |
+| `DRIVER_TOKEN` | Driver session token                      | required                 |
+| `OLLAMA_URL`   | Ollama endpoint                           | `http://localhost:11434` |
+| `OLLAMA_MODEL` | Ollama model tag                          | `gemma4:e2b-it-q4_K_M`   |
 
 Environment variables with the same names override user secrets.
 
@@ -69,7 +76,7 @@ Environment variables with the same names override user secrets.
 The benchmarks replace the driver API with a fake handler, so results depend only on the model.
 
 ```bash
-dotnet test --filter-trait "Category=Benchmark"
+dotnet test --project Tests/LocalAI.Tests.csproj --filter-trait "Category=Benchmark"
 ```
 
 Models that are not pulled, or that don't advertise the `tools` capability, are skipped.

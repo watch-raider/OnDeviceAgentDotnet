@@ -36,10 +36,7 @@ public class DriverTests(ITestOutputHelper output)
         "qwen3.5:2b"
     ];
 
-    // Mirrors the system prompt in Program.cs.
-    private const string SystemPrompt =
-        "You are an assistant for a logistics driver. Use the provided tools to look up " +
-        "the driver's data. Never invent IDs; if an ID is missing, ask the driver. Keep answers short.";
+    private const string SystemPrompt = DriverChatSession.SystemPrompt;
 
     private static readonly Uri OllamaUri = new(Environment.GetEnvironmentVariable("OLLAMA_URL") ?? "http://localhost:11434");
     private static readonly int Runs = EnvInt("BENCH_RUNS", 3);
