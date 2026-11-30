@@ -9,6 +9,11 @@
 		     Those packs check for exactly Xcode 26.4 and reject the newest Xcode 26.x. -->
 		<ValidateXcodeVersion>false</ValidateXcodeVersion>
 
+		<!-- Debug builds read API_BASE etc. from the same user secrets as the console app. -->
+		<UserSecretsId Condition="'$(Configuration)' == 'Debug'">aefb88ed-3c2b-4c03-a914-4a7404155aef</UserSecretsId>
+
+		<CodesignEntitlements Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">Platforms/MacCatalyst/Entitlements.Debug.plist</CodesignEntitlements>
+
 		<!-- Note for MacCatalyst:
 		The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
 		When specifying both architectures, use the plural <RuntimeIdentifiers> instead of the singular <RuntimeIdentifier>.
@@ -67,15 +72,20 @@
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
-	<ItemGroup Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
-		<!-- Adds plain-HTTP access for the driver API in Debug builds only. -->
-		<PartialAppManifest Include="Platforms\MacCatalyst\Info.Debug.plist" />
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+		<!-- App Transport Security differs by configuration: Debug allows any HTTP (the driver API), Release only localhost. -->
+		<PartialAppManifest Include="Platforms\MacCatalyst\Info.Debug.plist" Condition="'$(Configuration)' == 'Debug'" />
+		<PartialAppManifest Include="Platforms\MacCatalyst\Info.Release.plist" Condition="'$(Configuration)' != 'Debug'" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(Configuration)' == 'Debug'">
+		<PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="11.0.0" />
 	</ItemGroup>
 
 	<ItemGroup>

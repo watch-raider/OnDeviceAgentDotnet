@@ -28,7 +28,7 @@ src/
     DriverChatSession.cs    System prompt, chat options, turn-trimmed history, streaming
     DriverAgentOptions.cs   API base URL, Ollama URL, model and history size
   LocalAI/              Console chat loop (user secrets, optional OpenTelemetry)
-  DriverAgent.Maui/     .NET MAUI desktop app (Mac Catalyst; Windows head untested). Template only so far.
+  DriverAgent.Maui/     .NET MAUI desktop app (Mac Catalyst; Windows head untested). Configuration and services are wired; the login and chat pages are still to come.
 Tests/
   DriverTests.cs        Speed and accuracy benchmark across Ollama models
   DriverChatSessionTests.cs  Unit tests for history trimming and failed turns
@@ -58,7 +58,10 @@ ollama pull gemma4:e2b-it-q4_K_M
 
 - [global.json](global.json) pins .NET SDK **10.0.201**, whose Mac Catalyst 26.4 workload works with Xcode 26.x. Newer SDKs use the 27.x packs, which need Xcode 27 (not available on Intel Macs). Install that SDK and the workload with `dotnet workload install maui-maccatalyst` while it is active.
 - The Mac Catalyst 26.4 packs check for exactly Xcode 26.4, so [DriverAgent.Maui.csproj](src/DriverAgent.Maui/DriverAgent.Maui.csproj) sets `ValidateXcodeVersion` to `false` to allow a newer 26.x. Remove that once you move to a matching Xcode.
-- Plain HTTP: `Info.plist` allows local networking (Ollama). Debug builds also allow arbitrary HTTP loads through `Info.Debug.plist`, because the driver API is plain HTTP and its host is a secret. Release builds don't include that exception.
+- Plain HTTP (App Transport Security) differs by configuration. Debug builds merge `Info.Debug.plist`, which allows any HTTP load, because the driver API is plain HTTP and its host is a secret. Release builds merge `Info.Release.plist`, which allows plain HTTP to localhost only (Ollama). The two plists must not be combined: with `NSAllowsLocalNetworking` present, macOS stops honouring `NSAllowsArbitraryLoads`.
+- Debug builds run **without App Sandbox** (`Entitlements.Debug.plist`), so they can read the same user secrets file as the console app. A sandboxed app sees a container folder as its home directory and can't find it. Release uses the sandboxed `Entitlements.plist`; a Release build is unsigned until you sign it for packaging.
+- Settings: `AppSettings` resolves `ApiBase`, `OllamaUrl` and `Model` from Preferences first, then (Debug only) the console app's user secrets `API_BASE`, `OLLAMA_URL` and `OLLAMA_MODEL`, then the defaults in `DriverAgentOptions`. The driver token is never stored: login keeps it in memory.
+- After changing a plist or entitlements file, build with `--no-incremental`: an incremental build can leave the merged `Info.plist` without them.
 
 ```bash
 dotnet build src/DriverAgent.Maui

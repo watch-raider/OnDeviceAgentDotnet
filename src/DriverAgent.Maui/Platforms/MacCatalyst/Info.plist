@@ -36,11 +36,6 @@
 	</array>
 	<key>XSAppIconAssets</key>
 	<string>Assets.xcassets/appicon.appiconset</string>
-	<!-- Allows plain HTTP to localhost (Ollama). Debug builds also allow the HTTP driver API: see Info.Debug.plist. -->
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
+	<!-- App Transport Security is configured per build type: see Info.Debug.plist and Info.Release.plist. -->
 </dict>
 </plist>

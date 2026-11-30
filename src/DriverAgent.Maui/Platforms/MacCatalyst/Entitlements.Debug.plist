@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+    <!-- Debug only: no App Sandbox, so the app can read the same user secrets file as the console app
+         (a sandboxed app sees a container as its home directory). Release uses Entitlements.plist. -->
+    <dict>
+        <key>com.apple.security.network.client</key>
+        <true/>
+    </dict>
+</plist>

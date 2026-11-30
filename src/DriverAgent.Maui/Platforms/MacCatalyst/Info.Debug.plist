@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Debug only: the driver API is plain HTTP and its host name is a user secret, so it can't be listed here. -->
+	<!-- Debug only: the driver API is plain HTTP and its host name is a user secret, so it can't be listed here.
+	     This also covers Ollama on localhost. Don't add NSAllowsLocalNetworking: alongside this key,
+	     the system stops honouring NSAllowsArbitraryLoads. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
-		<true/>
-		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
 </dict>
