@@ -28,7 +28,11 @@ src/
     DriverChatSession.cs    System prompt, chat options, turn-trimmed history, streaming
     DriverAgentOptions.cs   API base URL, Ollama URL, model and history size
   LocalAI/              Console chat loop (user secrets, optional OpenTelemetry)
-  DriverAgent.Maui/     .NET MAUI desktop app (Mac Catalyst; Windows head untested). Configuration and services are wired; the login and chat pages are still to come.
+  DriverAgent.Maui/     .NET MAUI desktop app (Mac Catalyst; Windows head untested)
+    Services/             Settings, device identity, page navigation
+    ViewModels/           LoginViewModel, ChatViewModel (CommunityToolkit.Mvvm)
+    Views/                LoginPage and ChatPage
+    Models/               Chat message model
 Tests/
   DriverTests.cs        Speed and accuracy benchmark across Ollama models
   DriverChatSessionTests.cs  Unit tests for history trimming and failed turns
@@ -67,6 +71,8 @@ ollama pull gemma4:e2b-it-q4_K_M
 dotnet build src/DriverAgent.Maui
 open "src/DriverAgent.Maui/bin/Debug/net10.0-maccatalyst/maccatalyst-x64/Driver Assistant.app"
 ```
+
+The app opens on a login page (driver number and password) and then a chat page. Chat history and the session token are kept in memory only, so signing out, or an expired session, returns to the login page and clears them. Debug builds show a **Use dev token** button on the login page when `DRIVER_TOKEN` is in the user secrets, which skips the password.
 
 ## Running the app
 

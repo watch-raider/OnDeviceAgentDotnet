@@ -1,4 +1,6 @@
 using DriverAgent.Maui.Services;
+using DriverAgent.Maui.ViewModels;
+using DriverAgent.Maui.Views;
 ﻿using Microsoft.Extensions.Logging;
 
 namespace DriverAgent.Maui;
@@ -45,5 +47,11 @@ public static class MauiProgram
 
 		services.AddSingleton(sp => new DriverTools(sp.GetRequiredService<DriverApiClient>()));
 		services.AddSingleton(sp => DriverChatSession.Create(options, sp.GetRequiredService<DriverTools>().Create()));
+
+		services.AddSingleton<AppNavigator>();
+		services.AddTransient<LoginViewModel>();
+		services.AddTransient<ChatViewModel>();
+		services.AddTransient<LoginPage>();
+		services.AddTransient<ChatPage>();
 	}
 }

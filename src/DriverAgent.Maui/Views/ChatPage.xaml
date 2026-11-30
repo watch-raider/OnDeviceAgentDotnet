@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:DriverAgent.Maui.ViewModels"
+             xmlns:models="clr-namespace:DriverAgent.Maui.Models"
+             xmlns:views="clr-namespace:DriverAgent.Maui.Views"
+             x:Class="DriverAgent.Maui.Views.ChatPage"
+             x:DataType="vm:ChatViewModel"
+             Title="Driver Assistant">
+
+    <ContentPage.Resources>
+        <SolidColorBrush x:Key="PrimaryDarkBrush" Color="{StaticResource PrimaryDark}" />
+
+        <Style x:Key="LinkButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+        </Style>
+
+        <Style x:Key="FieldBorder" TargetType="Border">
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 8" />
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+
+        <Style x:Key="Bubble" TargetType="Border">
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="MaximumWidthRequest" Value="620" />
+        </Style>
+
+        <DataTemplate x:Key="UserTemplate" x:DataType="models:ChatMessageVm">
+            <Border Style="{StaticResource Bubble}"
+                    HorizontalOptions="End"
+                    Background="{AppThemeBinding Light={StaticResource PrimaryBrush}, Dark={StaticResource PrimaryDarkBrush}}">
+                <Label Text="{Binding DisplayText}"
+                       TextColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PrimaryDarkText}}" />
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="AssistantTemplate" x:DataType="models:ChatMessageVm">
+            <Border Style="{StaticResource Bubble}"
+                    HorizontalOptions="Start"
+                    Background="{AppThemeBinding Light={StaticResource Gray100Brush}, Dark={StaticResource Gray600Brush}}">
+                <Label Text="{Binding DisplayText}"
+                       TextColor="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="StatusTemplate" x:DataType="models:ChatMessageVm">
+            <Label Text="{Binding DisplayText}"
+                   HorizontalOptions="Start"
+                   FontAttributes="Italic"
+                   FontSize="13"
+                   Margin="6,0"
+                   TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray200}}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="ErrorTemplate" x:DataType="models:ChatMessageVm">
+            <Border Style="{StaticResource Bubble}"
+                    HorizontalOptions="Start"
+                    Background="{AppThemeBinding Light=#FDECEA, Dark=#601410}">
+                <Label Text="{Binding DisplayText}"
+                       TextColor="{AppThemeBinding Light=#B3261E, Dark=#F9DEDC}" />
+            </Border>
+        </DataTemplate>
+
+        <views:ChatTemplateSelector x:Key="ChatTemplateSelector"
+                                    UserTemplate="{StaticResource UserTemplate}"
+                                    AssistantTemplate="{StaticResource AssistantTemplate}"
+                                    StatusTemplate="{StaticResource StatusTemplate}"
+                                    ErrorTemplate="{StaticResource ErrorTemplate}" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="12">
+
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+            <Label Text="Driver Assistant" Style="{StaticResource SubHeadline}" VerticalOptions="Center" HorizontalOptions="Start" />
+            <Button Grid.Column="1" AutomationId="ClearButton" Text="Clear" Style="{StaticResource LinkButton}" Command="{Binding ClearCommand}" />
+            <Button Grid.Column="2" AutomationId="SignOutButton" Text="Sign out" Style="{StaticResource LinkButton}" Command="{Binding SignOutCommand}" />
+        </Grid>
+
+        <CollectionView x:Name="MessagesView"
+                        Grid.Row="1"
+                        AutomationId="MessagesView"
+                        ItemsSource="{Binding Messages}"
+                        ItemTemplate="{StaticResource ChatTemplateSelector}"
+                        SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.EmptyView>
+                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="10" MaximumWidthRequest="360">
+                    <Label Text="How can I help with your day?"
+                           HorizontalTextAlignment="Center"
+                           FontSize="18"
+                           Margin="0,0,0,8"
+                           TextColor="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
+                    <Button AutomationId="StarterSummary" Text="How am I doing today?" Command="{Binding SendStarterCommand}" CommandParameter="How am I doing today?" />
+                    <Button AutomationId="StarterCollections" Text="List my collections" Command="{Binding SendStarterCommand}" CommandParameter="List my collections" />
+                    <Button AutomationId="StarterDeliveries" Text="List my deliveries" Command="{Binding SendStarterCommand}" CommandParameter="List my deliveries" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+        </CollectionView>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Border Style="{StaticResource FieldBorder}">
+                <Entry AutomationId="MessageEntry"
+                       Text="{Binding Input}"
+                       Placeholder="Ask about your collections and deliveries"
+                       PlaceholderColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}"
+                       ReturnType="Send"
+                       ReturnCommand="{Binding SendCommand}" />
+            </Border>
+            <Button Grid.Column="1" AutomationId="SendButton" Text="Send" Command="{Binding SendCommand}" IsVisible="{Binding IsNotBusy}" />
+            <Button Grid.Column="1" AutomationId="StopButton" Text="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsBusy}" />
+        </Grid>
+    </Grid>
+</ContentPage>

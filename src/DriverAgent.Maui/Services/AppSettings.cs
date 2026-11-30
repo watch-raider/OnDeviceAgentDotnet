@@ -19,7 +19,7 @@ public static class AppSettings
     public static DriverAgentOptions Load()
     {
         var options = new DriverAgentOptions();
-        var secrets = LoadDebugSecrets();
+        var secrets = DebugSecrets.Value;
 
         options.ApiBase = NormalizeBaseUrl(Resolve(ApiBaseKey, "API_BASE", secrets)) ?? options.ApiBase;
         options.OllamaUrl = NormalizeBaseUrl(Resolve(OllamaUrlKey, "OLLAMA_URL", secrets)) ?? options.OllamaUrl;
@@ -29,6 +29,14 @@ public static class AppSettings
 
     public static bool IsValidApiBase(string? apiBase) =>
         Uri.TryCreate(apiBase, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+
+    /// <summary>
+    /// Debug builds only: the console app's DRIVER_TOKEN from user secrets, so the login page can skip the
+    /// password during development. Always null in Release.
+    /// </summary>
+    public static string? DevToken => DebugSecrets.Value.GetValueOrDefault("DRIVER_TOKEN") is { Length: > 0 } token ? token.Trim() : null;
+
+    private static readonly Lazy<IReadOnlyDictionary<string, string?>> DebugSecrets = new(LoadDebugSecrets);
 
     private static string? Resolve(string preferenceKey, string secretKey, IReadOnlyDictionary<string, string?> secrets)
     {
@@ -52,6 +60,7 @@ public static class AppSettings
             ["API_BASE"] = config["API_BASE"],
             ["OLLAMA_URL"] = config["OLLAMA_URL"],
             ["OLLAMA_MODEL"] = config["OLLAMA_MODEL"],
+            ["DRIVER_TOKEN"] = config["DRIVER_TOKEN"],
         };
 #else
         return new Dictionary<string, string?>();
