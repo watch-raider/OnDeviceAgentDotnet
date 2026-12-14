@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Diagnostics;
+using System.Text;
 
 namespace DriverAgent;
 
@@ -23,6 +26,14 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
 {
     public DriverSession Session => session;
 
+    // helper method to add query parameters to the request
+    string AddUriParameter(string key, object? value)
+    {
+        if (value is null) return "";
+        var s = Convert.ToString(value, CultureInfo.InvariantCulture)!;
+        return $"{key}={Uri.EscapeDataString(s)}";
+    }
+
     /// <summary>GET /Driver. Call this from your app, NOT as an AI tool
     /// (it takes a password and returns the session token).</summary>
     /// <exception cref="DriverAuthenticationException">The credentials were rejected.</exception>
@@ -32,11 +43,11 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
         JsonNode? node;
         try
         {
-            node = await SendAsync("Driver", new()
+            node = await GetAsync("Driver", new()
             {
                 ["number"] = number, ["password"] = password,
                 ["deviceID"] = deviceId, ["appVersion"] = appVersion,
-            }, ct);
+            }, ct, true);
         }
         catch (DriverAuthenticationException ex)
         {
@@ -53,28 +64,20 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
 
     /// <exception cref="DriverAuthenticationException">Not signed in, or the session token was rejected.</exception>
     /// <exception cref="DriverConnectionException">The service could not be reached.</exception>
-    public async Task<JsonNode?> GetAsync(string path, Dictionary<string, object?>? query = null, CancellationToken ct = default)
+    public async Task<JsonNode?> GetAsync(string path, Dictionary<string, object?>? query = null, CancellationToken ct = default, bool isLogin = false)
     {
-        if (!session.IsSignedIn)
+        // Ensure the user is signed in before making the GET request.
+        if (!isLogin && !session.IsSignedIn)
             throw new DriverAuthenticationException("Not signed in.");
-        return await SendAsync(path, query, ct);
-    }
-
-    private async Task<JsonNode?> SendAsync(string path, Dictionary<string, object?>? query, CancellationToken ct)
-    {
+        
         var parts = new List<string>();
-        void Add(string key, object? value)
-        {
-            if (value is null) return;
-            var s = Convert.ToString(value, CultureInfo.InvariantCulture)!;
-            parts.Add($"{key}={Uri.EscapeDataString(s)}");
-        }
 
-        // Injected for every call (matches the swagger: token, Latitude, Longitude)
-        Add("token", session.Token);
-        Add("Latitude", session.Latitude);
-        Add("Longitude", session.Longitude);
-        if (query is not null) foreach (var (k, v) in query) Add(k, v);
+        // Injected for every call (token, Latitude, Longitude)
+        parts.Add(AddUriParameter("token", session.Token));
+        parts.Add(AddUriParameter("Latitude", session.Latitude));
+        parts.Add(AddUriParameter("Longitude", session.Longitude));
+        // Add any additional query parameters provided by the caller.
+        if (query is not null) foreach (var (k, v) in query) parts.Add(AddUriParameter(k, v));
 
         HttpStatusCode status;
         bool success;
@@ -82,7 +85,12 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
         string body;
         try
         {
-            using var resp = await http.GetAsync($"{path}?{string.Join('&', parts)}", ct);
+            // Send the GET request with the constructed query string.
+            Debug.WriteLine($"GET {path}?{string.Join('&', parts)}");
+            using var resp = await http.GetAsync(
+                $"{path}?{string.Join('&', parts)}", 
+                ct
+            );
             status = resp.StatusCode;
             success = resp.IsSuccessStatusCode;
             reason = resp.ReasonPhrase;
@@ -105,6 +113,63 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
         if (fault.Length > 200) fault = fault[..200];
 
         // An unknown or expired token comes back as a 500 "Unknown driver" fault rather than a 401.
+        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            || fault.Contains("Unknown driver", StringComparison.OrdinalIgnoreCase))
+            throw new DriverAuthenticationException($"The driver session was rejected (HTTP {(int)status}). Sign in again.", statusCode: status);
+
+        throw new DriverApiException(
+            fault.Length == 0 ? $"HTTP {(int)status} {reason}" : $"HTTP {(int)status} {reason}: {fault}",
+            statusCode: status);
+    }
+
+    public async Task<JsonNode?> PutAsync(string path, object? body = null, CancellationToken ct = default)
+    {
+        // Ensure the user is signed in before making the PUT request.
+        if (!session.IsSignedIn)
+            throw new DriverAuthenticationException("Not signed in.");
+
+        var parts = new List<string>();
+
+        // Injected for every call (token, Latitude, Longitude)
+        parts.Add(AddUriParameter("token", session.Token));
+        parts.Add(AddUriParameter("Latitude", session.Latitude));
+        parts.Add(AddUriParameter("Longitude", session.Longitude));
+
+        HttpStatusCode status;
+        bool success;
+        string? reason;
+        string bodyText;
+        try
+        {
+            // Send the PUT request with the constructed query string and serialized body.
+            string bodyJson = JsonSerializer.Serialize(body);
+            Debug.WriteLine($"PUT {path}?{string.Join('&', parts)}");
+            Debug.WriteLine($"Body: {bodyJson}");
+            using var resp = await http.PutAsync(
+                $"{path}?{string.Join('&', parts)}", 
+                new StringContent(bodyJson, Encoding.UTF8, "application/json"), 
+                ct
+            );
+            status = resp.StatusCode;
+            success = resp.IsSuccessStatusCode;
+            reason = resp.ReasonPhrase;
+            bodyText = await resp.Content.ReadAsStringAsync(ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new DriverConnectionException("Cannot reach the driver service.", ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new DriverConnectionException("The driver service did not respond in time.", ex);
+        }
+
+        if (success)
+            return string.IsNullOrWhiteSpace(bodyText) ? null : JsonNode.Parse(bodyText);
+
+        var fault = bodyText.Split('\n', 2)[0].Trim();
+        if (fault.Length > 200) fault = fault[..200];
+
         if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
             || fault.Contains("Unknown driver", StringComparison.OrdinalIgnoreCase))
             throw new DriverAuthenticationException($"The driver session was rejected (HTTP {(int)status}). Sign in again.", statusCode: status);

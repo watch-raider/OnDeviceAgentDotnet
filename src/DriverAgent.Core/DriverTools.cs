@@ -23,6 +23,9 @@ public sealed class DriverTools(DriverApiClient api)
         AIFunctionFactory.Create(GetCollections, "get_collections",
             "List today's collections (pickups) assigned to the driver, with address, ready/close times, pieces and weight."),
 
+        AIFunctionFactory.Create(UpdateCollection, "update_collection",
+            "Update the state of a specific collection by its ID, e.g. after the driver collected, rejected or missed it. Only use when the driver gives or confirms the collection ID."),
+
         AIFunctionFactory.Create(GetDeliveries, "get_deliveries",
             "List today's deliveries assigned to the driver, with recipient, address, pieces, weight and state."),
 
@@ -36,17 +39,38 @@ public sealed class DriverTools(DriverApiClient api)
     // ---- GET /Driver/Summary -------------------------------------------------
     private async Task<string> GetDailySummary() => ToolOutput.Shape(await api.GetAsync("Driver/Summary"));
 
-
     // ---- GET /Collection -----------------------------------------------------
     private async Task<string> GetCollections() => ToolOutput.Shape(await api.GetAsync("Collection"));
-    private async Task<string> GetCollectionById(long collectionID)
+    private async Task<string> GetCollectionById(
+        [Description("The ID of the collection to retrieve.")]
+        long collectionID
+        )
     {
         return ToolOutput.Shape(await api.GetAsync("Collection", new() { ["collectionID"] = collectionID }));
+    }
+    
+    // ---- PUT /Collection -----------------------------------------------------
+    private async Task<string> UpdateCollection(
+        [Description("The ID of the collection to update.")]
+        long collectionID,
+        [Description("The new state of the collection. 0 = Unaccepted, 1 = Rejected, 2 = Accepted, 3 = Collected. Only able to set to 1, 2 or 3")]
+        int state
+        )
+    {
+        CollectionAction updateCollection = new CollectionAction
+        {
+            CollectionID = collectionID,
+            State = state
+        };
+        return ToolOutput.Shape(await api.PutAsync("Collection", updateCollection));
     }
 
     // ---- GET /Delivery -------------------------------------------------------
     private async Task<string> GetDeliveries() => ToolOutput.Shape(await api.GetAsync("Delivery"));
-    private async Task<string> GetDeliveryById(long deliveryID)
+    private async Task<string> GetDeliveryById(
+        [Description("The ID of the delivery to retrieve.")]
+        long deliveryID
+        )
     {
         return ToolOutput.Shape(await api.GetAsync("Delivery", new() { ["deliveryID"] = deliveryID }));
     }

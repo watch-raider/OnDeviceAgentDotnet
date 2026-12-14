@@ -147,6 +147,7 @@ public partial class ChatViewModel(
     {
         "get_daily_summary" => "Checking your daily summary…",
         "get_collections" => "Looking up your collections…",
+        "update_collection" => "Updating a collection…",
         "get_deliveries" => "Looking up your deliveries…",
         "get_collection_by_id" => "Looking up that collection…",
         "get_delivery_by_id" => "Looking up that delivery…",
