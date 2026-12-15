@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.AI;
+using OllamaSharp.Models.Chat;
 
 namespace DriverAgent;
 
@@ -21,35 +23,67 @@ public sealed class DriverTools(DriverApiClient api)
             "Get the driver's progress today: counts of total and completed deliveries, collections and same-day jobs."),
 
         AIFunctionFactory.Create(GetCollections, "get_collections",
-            "List today's collections (pickups) assigned to the driver, with address, ready/close times, pieces and weight."),
+            "List today's collections (pickups) assigned to the driver. Only the top 5 are returned."),
 
         AIFunctionFactory.Create(UpdateCollection, "update_collection",
             "Update the state of a specific collection by its ID, e.g. after the driver collected, rejected or missed it. Only use when the driver gives or confirms the collection ID."),
 
         AIFunctionFactory.Create(GetDeliveries, "get_deliveries",
-            "List today's deliveries assigned to the driver, with recipient, address, pieces, weight and state."),
+            "List today's deliveries assigned to the driver. Only the top 5 are returned."),
 
         AIFunctionFactory.Create(GetCollectionById, "get_collection_by_id",
             "Get details of a specific collection by its ID."),
 
         AIFunctionFactory.Create(GetDeliveryById, "get_delivery_by_id",
             "Get details of a specific delivery by its ID."),
+
+        AIFunctionFactory.Create(GetConsignments, "get_consignments",
+            "Get consignments associated with a specific collection by its ID. Only the top 5 are returned."),
+
+        AIFunctionFactory.Create(GetConsignmentById, "get_consignment_by_id",
+            "Get details of a specific consignment by its ID.")
     ];
 
+    // --------------------------------------------------------------------------
     // ---- GET /Driver/Summary -------------------------------------------------
+    // --------------------------------------------------------------------------
     private async Task<string> GetDailySummary() => ToolOutput.Shape(await api.GetAsync("Driver/Summary"));
 
+    // --------------------------------------------------------------------------
     // ---- GET /Collection -----------------------------------------------------
-    private async Task<string> GetCollections() => ToolOutput.Shape(await api.GetAsync("Collection"));
+    // --------------------------------------------------------------------------
+    private async Task<string> GetCollections()
+    {
+        IEnumerable<Collection>? collections = JsonSerializer.Deserialize<IEnumerable<Collection>>(await api.GetAsync("Collection"));
+        if (collections == null || !collections.Any())
+            return "No collections found.";
+        
+        // Filter to top 5 collections
+        IEnumerable<Collection> topCollections = collections.Take(5);
+        IEnumerable<CollectionDTO> collectionDTOs = topCollections.Select(c => new CollectionDTO(c));
+        return JsonSerializer.Serialize(collectionDTOs);
+    }
+
     private async Task<string> GetCollectionById(
         [Description("The ID of the collection to retrieve.")]
         long collectionID
         )
     {
-        return ToolOutput.Shape(await api.GetAsync("Collection", new() { ["collectionID"] = collectionID }));
+        IEnumerable<Collection>? collections = JsonSerializer.Deserialize<IEnumerable<Collection>>(await api.GetAsync("Collection"));
+        if (collections == null || !collections.Any())
+            return "No collections found.";
+        else
+        {
+            Collection? collection = collections.FirstOrDefault(c => c.CollectionID == collectionID);
+            JsonNode? jsonNode = JsonNode.Parse(JsonSerializer.Serialize(collection));
+            string result = collection == null ? "Collection not found." : ToolOutput.Shape(jsonNode);
+            return result;
+        }
     }
     
+    // --------------------------------------------------------------------------
     // ---- PUT /Collection -----------------------------------------------------
+    // --------------------------------------------------------------------------
     private async Task<string> UpdateCollection(
         [Description("The ID of the collection to update.")]
         long collectionID,
@@ -62,16 +96,77 @@ public sealed class DriverTools(DriverApiClient api)
             CollectionID = collectionID,
             State = state
         };
-        return ToolOutput.Shape(await api.PutAsync("Collection", updateCollection));
+
+        bool result = await api.PutAsync("Collection", updateCollection); 
+        if (!result)
+            return "Failed to update collection.";
+        return "Collection updated successfully.";
     }
 
+    // --------------------------------------------------------------------------
     // ---- GET /Delivery -------------------------------------------------------
-    private async Task<string> GetDeliveries() => ToolOutput.Shape(await api.GetAsync("Delivery"));
+    // --------------------------------------------------------------------------
+    private async Task<string> GetDeliveries()
+    {
+        IEnumerable<Delivery>? deliveries = JsonSerializer.Deserialize<IEnumerable<Delivery>>(await api.GetAsync("Delivery"));
+        if (deliveries == null || !deliveries.Any())
+            return "No deliveries found.";
+        
+        // Filter to top 5 
+        IEnumerable<Delivery> topDeliveries = deliveries.Take(5);
+        IEnumerable<DeliveryDTO> deliveryDTOs = topDeliveries.Select(d => new DeliveryDTO(d));
+        return JsonSerializer.Serialize(deliveryDTOs);
+    }
+
     private async Task<string> GetDeliveryById(
-        [Description("The ID of the delivery to retrieve.")]
-        long deliveryID
+        [Description("The Job Number (jobNo) of the delivery to retrieve.")]
+        string JobNo
         )
     {
-        return ToolOutput.Shape(await api.GetAsync("Delivery", new() { ["deliveryID"] = deliveryID }));
+        IEnumerable<Delivery>? deliveries = JsonSerializer.Deserialize<IEnumerable<Delivery>>(await api.GetAsync("Delivery"));
+        if (deliveries == null || !deliveries.Any())
+            return "No deliveries found.";
+        else
+        {
+            Delivery? delivery = deliveries.FirstOrDefault(d => d.JobNo == JobNo);
+            JsonNode? jsonNode = JsonNode.Parse(JsonSerializer.Serialize(delivery));
+            string result = delivery == null ? "Delivery not found." : ToolOutput.Shape(jsonNode);
+            return result;
+        }
+    }
+
+    // --------------------------------------------------------------------------
+    // ---- GET /Consignment ----------------------------------------------------
+    // --------------------------------------------------------------------------
+    private async Task<string> GetConsignments(
+        [Description("The ID of the collection that the consignments belong to.")]
+        long collectionID
+        )
+    {
+        IEnumerable<Consignment>? consignments = JsonSerializer.Deserialize<IEnumerable<Consignment>>(await api.GetAsync("Consignment", new() { ["collectionID"] = collectionID }));
+        if (consignments == null || !consignments.Any())
+            return "No consignments found.";
+        
+        // Filter to top 5 
+        IEnumerable<Consignment> topConsignments = consignments.Take(5);
+        IEnumerable<ConsignmentDTO> consignmentDTOs = topConsignments.Select(c => new ConsignmentDTO(c));
+        return JsonSerializer.Serialize(consignmentDTOs);
+    }
+
+    private async Task<string> GetConsignmentById(
+        [Description("The ID of the consignment to retrieve.")]
+        long consignmentID
+        )
+    {
+        IEnumerable<Consignment>? consignments = JsonSerializer.Deserialize<IEnumerable<Consignment>>(await api.GetAsync("Consignment"));
+        if (consignments == null || !consignments.Any())
+            return "No consignments found.";
+        else
+        {
+            Consignment? consignment = consignments.FirstOrDefault(c => c.ConsignmentID == consignmentID);
+            JsonNode? jsonNode = JsonNode.Parse(JsonSerializer.Serialize(consignment));
+            string result = consignment == null ? "Consignment not found." : ToolOutput.Shape(jsonNode);
+            return result;
+        }
     }
 }

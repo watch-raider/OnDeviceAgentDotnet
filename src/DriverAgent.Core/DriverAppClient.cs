@@ -122,7 +122,7 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
             statusCode: status);
     }
 
-    public async Task<JsonNode?> PutAsync(string path, object? body = null, CancellationToken ct = default)
+    public async Task<bool> PutAsync(string path, object? body = null, CancellationToken ct = default)
     {
         // Ensure the user is signed in before making the PUT request.
         if (!session.IsSignedIn)
@@ -165,7 +165,7 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
         }
 
         if (success)
-            return string.IsNullOrWhiteSpace(bodyText) ? null : JsonNode.Parse(bodyText);
+            return true;
 
         var fault = bodyText.Split('\n', 2)[0].Trim();
         if (fault.Length > 200) fault = fault[..200];

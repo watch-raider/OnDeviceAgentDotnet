@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 /// Collection States:
 /// 0 = Unaccepted
 /// 1 = Rejected
-/// 2 = Uncollected
+/// 2 = Accepted/Uncollected
 /// 3 = Collected
 /// </summary>
 public class CollectionAction
