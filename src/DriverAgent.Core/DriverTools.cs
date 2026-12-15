@@ -23,13 +23,13 @@ public sealed class DriverTools(DriverApiClient api)
             "Get the driver's progress today: counts of total and completed deliveries, collections and same-day jobs."),
 
         AIFunctionFactory.Create(GetCollections, "get_collections",
-            "List today's collections (pickups) assigned to the driver. Only the top 5 are returned."),
+            "List today's collections (pickups) assigned to the driver. List truncated to the top 5 collections if list contains more than 5 items."),
 
         AIFunctionFactory.Create(UpdateCollection, "update_collection",
             "Update the state of a specific collection by its ID, e.g. after the driver collected, rejected or missed it. Only use when the driver gives or confirms the collection ID."),
 
         AIFunctionFactory.Create(GetDeliveries, "get_deliveries",
-            "List today's deliveries assigned to the driver. Only the top 5 are returned."),
+            "List today's deliveries assigned to the driver. List truncated to the top 5 deliveries if list contains more than 5 items."),
 
         AIFunctionFactory.Create(GetCollectionById, "get_collection_by_id",
             "Get details of a specific collection by its ID."),
@@ -38,10 +38,13 @@ public sealed class DriverTools(DriverApiClient api)
             "Get details of a specific delivery by its ID."),
 
         AIFunctionFactory.Create(GetConsignments, "get_consignments",
-            "Get consignments associated with a specific collection by its ID. Only the top 5 are returned."),
+            "Get consignments associated with a specific collection by its ID. List truncated to the top 5 consignments if list contains more than 5 items."),
 
         AIFunctionFactory.Create(GetConsignmentById, "get_consignment_by_id",
-            "Get details of a specific consignment by its ID.")
+            "Get details of a specific consignment by its ID."),
+
+        AIFunctionFactory.Create(CreateNote, "create_note",
+            "Create a note for a consignment.")
     ];
 
     // --------------------------------------------------------------------------
@@ -54,7 +57,8 @@ public sealed class DriverTools(DriverApiClient api)
     // --------------------------------------------------------------------------
     private async Task<string> GetCollections()
     {
-        IEnumerable<Collection>? collections = JsonSerializer.Deserialize<IEnumerable<Collection>>(await api.GetAsync("Collection"));
+        IEnumerable<Collection>? collections = JsonSerializer.Deserialize<IEnumerable<Collection>>(
+            await api.GetAsync("Collection"));
         if (collections == null || !collections.Any())
             return "No collections found.";
         
@@ -69,7 +73,8 @@ public sealed class DriverTools(DriverApiClient api)
         long collectionID
         )
     {
-        IEnumerable<Collection>? collections = JsonSerializer.Deserialize<IEnumerable<Collection>>(await api.GetAsync("Collection"));
+        IEnumerable<Collection>? collections = JsonSerializer.Deserialize<IEnumerable<Collection>>(
+            await api.GetAsync("Collection"));
         if (collections == null || !collections.Any())
             return "No collections found.";
         else
@@ -108,7 +113,8 @@ public sealed class DriverTools(DriverApiClient api)
     // --------------------------------------------------------------------------
     private async Task<string> GetDeliveries()
     {
-        IEnumerable<Delivery>? deliveries = JsonSerializer.Deserialize<IEnumerable<Delivery>>(await api.GetAsync("Delivery"));
+        IEnumerable<Delivery>? deliveries = JsonSerializer.Deserialize<IEnumerable<Delivery>>(
+            await api.GetAsync("Delivery"));
         if (deliveries == null || !deliveries.Any())
             return "No deliveries found.";
         
@@ -123,7 +129,8 @@ public sealed class DriverTools(DriverApiClient api)
         string JobNo
         )
     {
-        IEnumerable<Delivery>? deliveries = JsonSerializer.Deserialize<IEnumerable<Delivery>>(await api.GetAsync("Delivery"));
+        IEnumerable<Delivery>? deliveries = JsonSerializer.Deserialize<IEnumerable<Delivery>>(
+            await api.GetAsync("Delivery"));
         if (deliveries == null || !deliveries.Any())
             return "No deliveries found.";
         else
@@ -143,7 +150,8 @@ public sealed class DriverTools(DriverApiClient api)
         long collectionID
         )
     {
-        IEnumerable<Consignment>? consignments = JsonSerializer.Deserialize<IEnumerable<Consignment>>(await api.GetAsync("Consignment", new() { ["collectionID"] = collectionID }));
+        IEnumerable<Consignment>? consignments = JsonSerializer.Deserialize<IEnumerable<Consignment>>(
+            await api.GetAsync("Consignment", new() { ["collectionID"] = collectionID }));
         if (consignments == null || !consignments.Any())
             return "No consignments found.";
         
@@ -154,11 +162,14 @@ public sealed class DriverTools(DriverApiClient api)
     }
 
     private async Task<string> GetConsignmentById(
-        [Description("The ID of the consignment to retrieve.")]
+        [Description("The ID of the collection that the consignments belong to.")]
+        long collectionID,
+        [Description("The Consignment ID of the consignment to retrieve.")]
         long consignmentID
         )
     {
-        IEnumerable<Consignment>? consignments = JsonSerializer.Deserialize<IEnumerable<Consignment>>(await api.GetAsync("Consignment"));
+        IEnumerable<Consignment>? consignments = JsonSerializer.Deserialize<IEnumerable<Consignment>>(
+            await api.GetAsync("Consignment", new() { ["collectionID"] = collectionID }));
         if (consignments == null || !consignments.Any())
             return "No consignments found.";
         else
@@ -168,5 +179,21 @@ public sealed class DriverTools(DriverApiClient api)
             string result = consignment == null ? "Consignment not found." : ToolOutput.Shape(jsonNode);
             return result;
         }
+    }
+
+    private async Task<string> CreateNote(
+        [Description("The Consignment ID that the note belongs to.")]
+        long consignmentID,
+        [Description("The content of the note.")]
+        string comment
+        )
+    {
+        Note note = new Note
+        {
+            ConsignmentID = consignmentID,
+            Comment = comment
+        };
+        bool result = await api.PostAsync("Consignment/Note", note);
+        return result ? "Note created successfully." : "Failed to create note.";
     }
 }

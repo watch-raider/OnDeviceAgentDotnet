@@ -147,10 +147,13 @@ public partial class ChatViewModel(
     {
         "get_daily_summary" => "Checking your daily summary…",
         "get_collections" => "Looking up your collections…",
-        "update_collection" => "Updating a collection…",
+        "update_collection" => "Updating collection…",
         "get_deliveries" => "Looking up your deliveries…",
-        "get_collection_by_id" => "Looking up that collection…",
-        "get_delivery_by_id" => "Looking up that delivery…",
+        "get_collection_by_id" => "Looking up collection…",
+        "get_delivery_by_id" => "Looking up delivery…",
+        "get_consignments" => "Looking up consignments for selected collection…",
+        "get_consignment_by_id" => "Looking up consignment…",
+        "create_note" => "Creating note…",
         _ => $"Running {toolName}…",
     };
 

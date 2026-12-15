@@ -178,6 +178,61 @@ public sealed class DriverApiClient(HttpClient http, DriverSession session)
             fault.Length == 0 ? $"HTTP {(int)status} {reason}" : $"HTTP {(int)status} {reason}: {fault}",
             statusCode: status);
     }
+
+    public async Task<bool> PostAsync(string path, object? body, CancellationToken ct = default)
+    {
+        if (!session.IsSignedIn)
+            throw new DriverAuthenticationException("Not signed in.");
+
+        var parts = new List<string>();
+
+        // Injected for every call (token, Latitude, Longitude)
+        parts.Add(AddUriParameter("token", session.Token));
+        parts.Add(AddUriParameter("Latitude", session.Latitude));
+        parts.Add(AddUriParameter("Longitude", session.Longitude));
+
+        HttpStatusCode status;
+        bool success;
+        string? reason;
+        string bodyText;
+        try
+        {
+            string bodyJson = JsonSerializer.Serialize(body);
+            Debug.WriteLine($"POST {path}?{string.Join('&', parts)}");
+            Debug.WriteLine($"Body: {bodyJson}");
+            using var resp = await http.PostAsync(
+                $"{path}?{string.Join('&', parts)}", 
+                new StringContent(bodyJson, Encoding.UTF8, "application/json"), 
+                ct
+            );
+            status = resp.StatusCode;
+            success = resp.IsSuccessStatusCode;
+            reason = resp.ReasonPhrase;
+            bodyText = await resp.Content.ReadAsStringAsync(ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new DriverConnectionException("Cannot reach the driver service.", ex);
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new DriverConnectionException("The driver service did not respond in time.", ex);
+        }
+
+        if (success)
+            return true;
+
+        var fault = bodyText.Split('\n', 2)[0].Trim();
+        if (fault.Length > 200) fault = fault[..200];
+
+        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            || fault.Contains("Unknown driver", StringComparison.OrdinalIgnoreCase))
+            throw new DriverAuthenticationException($"The driver session was rejected (HTTP {(int)status}). Sign in again.", statusCode: status);
+
+        throw new DriverApiException(
+            fault.Length == 0 ? $"HTTP {(int)status} {reason}" : $"HTTP {(int)status} {reason}: {fault}",
+            statusCode: status);
+    }
 }
 
 /// <summary>
